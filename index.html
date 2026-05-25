@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CryptoFolio — Multi-Chain Portfolio Tracker</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        :root{
+            --bg:#0d1117;--card:#161b22;--card-hover:#1c2333;
+            --border:#30363d;--text:#e6edf3;--text2:#8b949e;
+            --accent:#58a6ff;--green:#3fb950;--red:#f85149;
+            --orange:#d29922;--purple:#bc8cff;--cyan:#39d2c0;
+            --pink:#f778ba;
+        }
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+        
+        /* Header */
+        .header{background:linear-gradient(135deg,#161b22 0%,#1a1e2e 100%);border-bottom:1px solid var(--border);padding:16px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;backdrop-filter:blur(20px)}
+        .logo{display:flex;align-items:center;gap:10px}
+        .logo-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--accent),var(--purple));border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px}
+        .logo-text{font-size:20px;font-weight:700;background:linear-gradient(135deg,var(--accent),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+        .header-right{display:flex;align-items:center;gap:16px}
+        .chain-selector{display:flex;gap:8px}
+        .chain-btn{padding:6px 14px;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--text2);font-size:13px;cursor:pointer;transition:.2s}
+        .chain-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+        .chain-btn:hover{border-color:var(--accent)}
+        .refresh-btn{width:36px;height:36px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px}
+        
+        /* Layout */
+        .container{max-width:1400px;margin:0 auto;padding:24px}
+        .grid{display:grid;gap:20px}
+        .grid-top{grid-template-columns:1fr 1fr 1fr}
+        .grid-mid{grid-template-columns:2fr 1fr}
+        .grid-bot{grid-template-columns:1fr 1fr}
+        
+        /* Cards */
+        .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:24px;transition:.3s}
+        .card:hover{border-color:#484f58;transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.3)}
+        .card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+        .card-title{font-size:14px;color:var(--text2);font-weight:500;text-transform:uppercase;letter-spacing:.5px}
+        .card-badge{font-size:11px;padding:4px 10px;border-radius:12px;font-weight:600}
+        .badge-green{background:rgba(63,185,80,.15);color:var(--green)}
+        .badge-red{background:rgba(248,81,73,.15);color:var(--red)}
+        .badge-blue{background:rgba(88,166,255,.15);color:var(--accent)}
+        
+        /* Portfolio Value */
+        .portfolio-value{font-size:42px;font-weight:800;margin-bottom:4px;letter-spacing:-1px}
+        .portfolio-change{display:flex;align-items:center;gap:8px;font-size:15px}
+        .change-positive{color:var(--green)}
+        .change-negative{color:var(--red)}
+        .portfolio-sub{color:var(--text2);font-size:13px;margin-top:8px}
+        
+        /* Stats */
+        .stat-row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid rgba(48,54,61,.5)}
+        .stat-row:last-child{border:none}
+        .stat-label{color:var(--text2);font-size:13px}
+        .stat-value{font-weight:600;font-size:15px}
+        
+        /* Asset List */
+        .asset-item{display:flex;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid rgba(48,54,61,.5)}
+        .asset-item:last-child{border:none}
+        .asset-icon{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;flex-shrink:0}
+        .asset-info{flex:1;min-width:0}
+        .asset-name{font-weight:600;font-size:15px}
+        .asset-chain{font-size:12px;color:var(--text2)}
+        .asset-values{text-align:right}
+        .asset-value{font-weight:600;font-size:15px}
+        .asset-amount{font-size:12px;color:var(--text2)}
+        .asset-change{font-size:12px;margin-top:2px}
+        
+        /* Charts */
+        .chart-container{position:relative;width:100%;height:280px}
+        .chart-container canvas{width:100%!important;height:100%!important}
+        .pie-container{position:relative;width:100%;height:220px;display:flex;align-items:center;justify-content:center}
+        .pie-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
+        .legend-item{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2)}
+        .legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+        
+        /* Transaction Table */
+        .tx-table{width:100%}
+        .tx-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(48,54,61,.5)}
+        .tx-row:last-child{border:none}
+        .tx-icon{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+        .tx-buy{background:rgba(63,185,80,.15);color:var(--green)}
+        .tx-sell{background:rgba(248,81,73,.15);color:var(--red)}
+        .tx-swap{background:rgba(88,166,255,.15);color:var(--accent)}
+        .tx-info{flex:1}
+        .tx-type{font-weight:600;font-size:13px}
+        .tx-pair{font-size:12px;color:var(--text2)}
+        .tx-amounts{text-align:right}
+        .tx-value{font-weight:600;font-size:13px}
+        .tx-time{font-size:11px;color:var(--text2)}
+        
+        /* Watchlist */
+        .watch-item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(48,54,61,.5)}
+        .watch-item:last-child{border:none}
+        .watch-left{display:flex;align-items:center;gap:10px}
+        .watch-coin{font-weight:600;font-size:14px}
+        .watch-symbol{font-size:11px;color:var(--text2)}
+        .watch-right{text-align:right}
+        .watch-price{font-weight:600;font-size:14px}
+        .watch-change{font-size:11px}
+        
+        /* Sparkline */
+        .sparkline{width:80px;height:30px}
+        
+        /* Animate */
+        @keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+        .card{animation:fadeUp .5s ease-out both}
+        .card:nth-child(2){animation-delay:.1s}
+        .card:nth-child(3){animation-delay:.2s}
+        
+        /* Pulse */
+        @keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+        .live-dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+        
+        /* Responsive */
+        @media(max-width:1024px){.grid-top,.grid-mid,.grid-bot{grid-template-columns:1fr}}
+        @media(max-width:768px){
+            .portfolio-value{font-size:32px}
+            .chain-selector{display:none}
+            .header{padding:12px 16px}
+            .container{padding:16px}
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="logo">
+            <div class="logo-icon">💎</div>
+            <span class="logo-text">CryptoFolio</span>
+        </div>
+        <div class="header-right">
+            <div class="chain-selector">
+                <button class="chain-btn active">All Chains</button>
+                <button class="chain-btn">Ethereum</button>
+                <button class="chain-btn">Solana</button>
+                <button class="chain-btn">Polygon</button>
+                <button class="chain-btn">Base</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+                <div class="live-dot"></div>
+                <span style="font-size:12px;color:var(--text2)">Live</span>
+            </div>
+            <button class="refresh-btn">↻</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- Top Row: Portfolio Value + Quick Stats -->
+        <div class="grid grid-top" style="margin-bottom:20px">
+            <!-- Total Value -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Total Portfolio Value</span>
+                    <span class="card-badge badge-green">+12.4%</span>
+                </div>
+                <div class="portfolio-value">$47,832.56</div>
+                <div class="portfolio-change">
+                    <span class="change-positive">▲ $5,274.83</span>
+                    <span style="color:var(--text2)">past 30 days</span>
+                </div>
+                <div class="portfolio-sub">Across 4 chains · 12 assets · Last synced 2s ago</div>
+            </div>
+            
+            <!-- 24h Change -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">24H Performance</span>
+                    <span class="card-badge badge-green">Profitable</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">24h Change</span>
+                    <span class="stat-value change-positive">+$1,247.30 (+2.68%)</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">7d Change</span>
+                    <span class="stat-value change-positive">+$3,412.55 (+7.68%)</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">30d Change</span>
+                    <span class="stat-value change-positive">+$5,274.83 (+12.40%)</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">All-Time PnL</span>
+                    <span class="stat-value change-positive">+$18,332.56 (+62.1%)</span>
+                </div>
+            </div>
+            
+            <!-- Quick Stats -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Portfolio Stats</span>
+                    <span class="card-badge badge-blue">Overview</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Best Performer</span>
+                    <span class="stat-value change-positive">SOL +34.2%</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Worst Performer</span>
+                    <span class="stat-value change-negative">ARB -8.1%</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Total Invested</span>
+                    <span class="stat-value">$29,500.00</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Avg Buy Price (BTC)</span>
+                    <span class="stat-value">$62,340</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Mid Row: Chart + Allocation -->
+        <div class="grid grid-mid" style="margin-bottom:20px">
+            <!-- Portfolio Chart -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Portfolio Value — 30 Days</span>
+                    <div style="display:flex;gap:8px">
+                        <button class="chain-btn" style="font-size:11px;padding:4px 10px">7D</button>
+                        <button class="chain-btn active" style="font-size:11px;padding:4px 10px">30D</button>
+                        <button class="chain-btn" style="font-size:11px;padding:4px 10px">90D</button>
+                        <button class="chain-btn" style="font-size:11px;padding:4px 10px">1Y</button>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="portfolioChart"></canvas>
+                </div>
+            </div>
+            
+            <!-- Allocation -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Asset Allocation</span>
+                    <span class="card-badge badge-blue">12 Assets</span>
+                </div>
+                <div class="pie-container">
+                    <canvas id="allocationChart"></canvas>
+                </div>
+                <div class="pie-legend">
+                    <div class="legend-item"><div class="legend-dot" style="background:#f7931a"></div>BTC 32%</div>
+                    <div class="legend-item"><div class="legend-dot" style="background:#627eea"></div>ETH 28%</div>
+                    <div class="legend-item"><div class="legend-dot" style="background:#9945ff"></div>SOL 18%</div>
+                    <div class="legend-item"><div class="legend-dot" style="background:#8247e5"></div>MATIC 8%</div>
+                    <div class="legend-item"><div class="legend-dot" style="background:#0052ff"></div>BASE 6%</div>
+                    <div class="legend-item"><div class="legend-dot" style="background:var(--cyan"></div>Others 8%</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Assets + Transactions -->
+        <div class="grid grid-mid" style="margin-bottom:20px">
+            <!-- Asset List -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Your Assets</span>
+                    <span class="card-badge badge-green">Sorted by Value</span>
+                </div>
+                
+                <div class="asset-item">
+                    <div class="asset-icon" style="background:linear-gradient(135deg,#f7931a,#ffb347)">₿</div>
+                    <div class="asset-info">
+                        <div class="asset-name">Bitcoin</div>
+                        <div class="asset-chain">Ethereum · 0.2451 BTC</div>
+                    </div>
+                    <div class="asset-values">
+                        <div class="asset-value">$15,307.42</div>
+                        <div class="asset-amount">Avg: $62,340</div>
+                        <div class="asset-change change-positive">+18.2%</div>
+                    </div>
+                </div>
+                
+                <div class="asset-item">
+                    <div class="asset-icon" style="background:linear-gradient(135deg,#627eea,#a5b9f7)">Ξ</div>
+                    <div class="asset-info">
+                        <div class="asset-name">Ethereum</div>
+                        <div class="asset-chain">Ethereum · 4.2180 ETH</div>
+                    </div>
+                    <div class="asset-values">
+                        <div class="asset-value">$13,393.51</div>
+                        <div class="asset-amount">Avg: $2,890</div>
+                        <div class="asset-change change-positive">+8.5%</div>
+                    </div>
+                </div>
+                
+                <div class="asset-item">
+                    <div class="asset-icon" style="background:linear-gradient(135deg,#9945ff,#14f195)">◎</div>
+                    <div class="asset-info">
+                        <div class="asset-name">Solana</div>
+                        <div class="asset-chain">Solana · 52.3 SOL</div>
+                    </div>
+                    <div class="asset-values">
+                        <div class="asset-value">$8,619.96</div>
+                        <div class="asset-amount">Avg: $128.50</div>
+                        <div class="asset-change change-positive">+34.2%</div>
+                    </div>
+                </div>
+                
+                <div class="asset-item">
+                    <div class="asset-icon" style="background:linear-gradient(135deg,#8247e5,#c084fc)">M</div>
+                    <div class="asset-info">
+                        <div class="asset-name">Polygon</div>
+                        <div class="asset-chain">Polygon · 3,840 MATIC</div>
+                    </div>
+                    <div class="asset-values">
+                        <div class="asset-value">$3,826.56</div>
+                        <div class="asset-amount">Avg: $0.82</div>
+                        <div class="asset-change change-positive">+21.7%</div>
+                    </div>
+                </div>
+                
+                <div class="asset-item">
+                    <div class="asset-icon" style="background:linear-gradient(135deg,#0052ff,#4488ff)">B</div>
+                    <div class="asset-info">
+                        <div class="asset-name">Base ETH</div>
+                        <div class="asset-chain">Base · 0.92 ETH</div>
+                    </div>
+                    <div class="asset-values">
+                        <div class="asset-value">$2,920.70</div>
+                        <div class="asset-amount">Avg: $2,950</div>
+                        <div class="asset-change change-negative">-2.1%</div>
+                    </div>
+                </div>
+                
+                <div class="asset-item">
+                    <div class="asset-icon" style="background:linear-gradient(135deg,#39d2c0,#7dd3fc)">A</div>
+                    <div class="asset-info">
+                        <div class="asset-name">Arbitrum</div>
+                        <div class="asset-chain">Arbitrum · 1,850 ARB</div>
+                    </div>
+                    <div class="asset-values">
+                        <div class="asset-value">$1,891.45</div>
+                        <div class="asset-amount">Avg: $1.12</div>
+                        <div class="asset-change change-negative">-8.1%</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Transactions -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Recent Transactions</span>
+                    <span class="card-badge badge-blue">Last 7 Days</span>
+                </div>
+                
+                <div class="tx-table">
+                    <div class="tx-row">
+                        <div class="tx-icon tx-buy">↓</div>
+                        <div class="tx-info">
+                            <div class="tx-type">Buy SOL</div>
+                            <div class="tx-pair">USDC → SOL</div>
+                        </div>
+                        <div class="tx-amounts">
+                            <div class="tx-value change-positive">+5.0 SOL</div>
+                            <div class="tx-time">2h ago</div>
+                        </div>
+                    </div>
+                    
+                    <div class="tx-row">
+                        <div class="tx-icon tx-swap">⇄</div>
+                        <div class="tx-info">
+                            <div class="tx-type">Swap</div>
+                            <div class="tx-pair">ETH → ARB (Arbitrum)</div>
+                        </div>
+                        <div class="tx-amounts">
+                            <div class="tx-value">0.15 ETH</div>
+                            <div class="tx-time">5h ago</div>
+                        </div>
+                    </div>
+                    
+                    <div class="tx-row">
+                        <div class="tx-icon tx-buy">↓</div>
+                        <div class="tx-info">
+                            <div class="tx-type">Buy BTC</div>
+                            <div class="tx-pair">USDT → BTC</div>
+                        </div>
+                        <div class="tx-amounts">
+                            <div class="tx-value change-positive">+0.0082 BTC</div>
+                            <div class="tx-time">1d ago</div>
+                        </div>
+                    </div>
+                    
+                    <div class="tx-row">
+                        <div class="tx-icon tx-sell">↑</div>
+                        <div class="tx-info">
+                            <div class="tx-type">Sell MATIC</div>
+                            <div class="tx-pair">MATIC → USDC</div>
+                        </div>
+                        <div class="tx-amounts">
+                            <div class="tx-value change-negative">-500 MATIC</div>
+                            <div class="tx-time">2d ago</div>
+                        </div>
+                    </div>
+                    
+                    <div class="tx-row">
+                        <div class="tx-icon tx-buy">↓</div>
+                        <div class="tx-info">
+                            <div class="tx-type">Bridge</div>
+                            <div class="tx-pair">ETH Mainnet → Base</div>
+                        </div>
+                        <div class="tx-amounts">
+                            <div class="tx-value">0.5 ETH</div>
+                            <div class="tx-time">3d ago</div>
+                        </div>
+                    </div>
+                    
+                    <div class="tx-row">
+                        <div class="tx-icon tx-swap">⇄</div>
+                        <div class="tx-info">
+                            <div class="tx-type">Swap</div>
+                            <div class="tx-pair">SOL → USDC (Jupiter)</div>
+                        </div>
+                        <div class="tx-amounts">
+                            <div class="tx-value">2.5 SOL</div>
+                            <div class="tx-time">4d ago</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Bottom Row: Watchlist + Gas Tracker -->
+        <div class="grid grid-bot">
+            <!-- Watchlist -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Watchlist</span>
+                    <span class="card-badge badge-blue">6 Tokens</span>
+                </div>
+                
+                <div class="watch-item">
+                    <div class="watch-left">
+                        <div>
+                            <div class="watch-coin">Avalanche</div>
+                            <div class="watch-symbol">AVAX</div>
+                        </div>
+                    </div>
+                    <canvas class="sparkline" id="spark1"></canvas>
+                    <div class="watch-right">
+                        <div class="watch-price">$38.42</div>
+                        <div class="watch-change change-positive">+5.2%</div>
+                    </div>
+                </div>
+                
+                <div class="watch-item">
+                    <div class="watch-left">
+                        <div>
+                            <div class="watch-coin">Chainlink</div>
+                            <div class="watch-symbol">LINK</div>
+                        </div>
+                    </div>
+                    <canvas class="sparkline" id="spark2"></canvas>
+                    <div class="watch-right">
+                        <div class="watch-price">$14.87</div>
+                        <div class="watch-change change-positive">+3.1%</div>
+                    </div>
+                </div>
+                
+                <div class="watch-item">
+                    <div class="watch-left">
+                        <div>
+                            <div class="watch-coin">Uniswap</div>
+                            <div class="watch-symbol">UNI</div>
+                        </div>
+                    </div>
+                    <canvas class="sparkline" id="spark3"></canvas>
+                    <div class="watch-right">
+                        <div class="watch-price">$7.23</div>
+                        <div class="watch-change change-negative">-1.8%</div>
+                    </div>
+                </div>
+                
+                <div class="watch-item">
+                    <div class="watch-left">
+                        <div>
+                            <div class="watch-coin">Pepe</div>
+                            <div class="watch-symbol">PEPE</div>
+                        </div>
+                    </div>
+                    <canvas class="sparkline" id="spark4"></canvas>
+                    <div class="watch-right">
+                        <div class="watch-price">$0.0000124</div>
+                        <div class="watch-change change-positive">+12.7%</div>
+                    </div>
+                </div>
+                
+                <div class="watch-item">
+                    <div class="watch-left">
+                        <div>
+                            <div class="watch-coin">Monad</div>
+                            <div class="watch-symbol">MON</div>
+                        </div>
+                    </div>
+                    <canvas class="sparkline" id="spark5"></canvas>
+                    <div class="watch-right">
+                        <div class="watch-price">$0.42</div>
+                        <div class="watch-change change-positive">+8.9%</div>
+                    </div>
+                </div>
+                
+                <div class="watch-item">
+                    <div class="watch-left">
+                        <div>
+                            <div class="watch-coin">Jupiter</div>
+                            <div class="watch-symbol">JUP</div>
+                        </div>
+                    </div>
+                    <canvas class="sparkline" id="spark6"></canvas>
+                    <div class="watch-right">
+                        <div class="watch-price">$0.89</div>
+                        <div class="watch-change change-positive">+4.3%</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Gas Tracker -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Gas Tracker — Live</span>
+                    <div style="display:flex;align-items:center;gap:6px">
+                        <div class="live-dot"></div>
+                        <span style="font-size:11px;color:var(--text2)">Real-time</span>
+                    </div>
+                </div>
+                
+                <div class="stat-row">
+                    <div style="display:flex;align-items:center;gap:10px">
+                        <div class="asset-icon" style="background:linear-gradient(135deg,#627eea,#a5b9f7);width:28px;height:28px;font-size:14px">Ξ</div>
+                        <div>
+                            <div style="font-weight:600;font-size:14px">Ethereum</div>
+                            <div style="font-size:11px;color:var(--text2)">Mainnet</div>
+                        </div>
+                    </div>
+                    <div style="text-align:right">
+                        <div class="stat-value" style="color:var(--green)">12 Gwei</div>
+                        <div style="font-size:11px;color:var(--text2)">$0.42 / swap</div>
+                    </div>
+                </div>
+                
+                <div class="stat-row">
+                    <div style="display:flex;align-items:center;gap:10px">
+                        <div class="asset-icon" style="background:linear-gradient(135deg,#9945ff,#14f195);width:28px;height:28px;font-size:14px">◎</div>
+                        <div>
+                            <div style="font-weight:600;font-size:14px">Solana</div>
+                            <div style="font-size:11px;color:var(--text2)">Mainnet</div>
+                        </div>
+                    </div>
+                    <div style="text-align:right">
+                        <div class="stat-value" style="color:var(--green)">0.00025 SOL</div>
+                        <div style="font-size:11px;color:var(--text2)">$0.04 / tx</div>
+                    </div>
+                </div>
+                
+                <div class="stat-row">
+                    <div style="display:flex;align-items:center;gap:10px">
+                        <div class="asset-icon" style="background:linear-gradient(135deg,#8247e5,#c084fc);width:28px;height:28px;font-size:14px">M</div>
+                        <div>
+                            <div style="font-weight:600;font-size:14px">Polygon</div>
+                            <div style="font-size:11px;color:var(--text2)">POS Chain</div>
+                        </div>
+                    </div>
+                    <div style="text-align:right">
+                        <div class="stat-value" style="color:var(--green)">32 Gwei</div>
+                        <div style="font-size:11px;color:var(--text2)">$0.01 / tx</div>
+                    </div>
+                </div>
+                
+                <div class="stat-row">
+                    <div style="display:flex;align-items:center;gap:10px">
+                        <div class="asset-icon" style="background:linear-gradient(135deg,#0052ff,#4488ff);width:28px;height:28px;font-size:14px">B</div>
+                        <div>
+                            <div style="font-weight:600;font-size:14px">Base</div>
+                            <div style="font-size:11px;color:var(--text2)">L2 Rollup</div>
+                        </div>
+                    </div>
+                    <div style="text-align:right">
+                        <div class="stat-value" style="color:var(--green)">0.008 Gwei</div>
+                        <div style="font-size:11px;color:var(--text2)">$0.001 / tx</div>
+                    </div>
+                </div>
+                
+                <div style="margin-top:16px;padding:12px;background:rgba(63,185,80,.08);border-radius:10px;border:1px solid rgba(63,185,80,.2)">
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+                        <span style="color:var(--green);font-size:14px">✓</span>
+                        <span style="font-weight:600;font-size:13px;color:var(--green)">Low Gas Alert</span>
+                    </div>
+                    <div style="font-size:12px;color:var(--text2)">ETH gas below 15 Gwei — good time to swap or bridge.</div>
+                </div>
+                
+                <div class="chart-container" style="height:160px;margin-top:16px">
+                    <canvas id="gasChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Footer -->
+    <div style="text-align:center;padding:24px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:20px">
+        CryptoFolio v1.0 — Built with MiMo V2.5 · Multi-Chain Portfolio Tracking · Data refreshes every 30s
+    </div>
+
+    <script>
+        // ============ PORTFOLIO CHART ============
+        const pCtx = document.getElementById('portfolioChart').getContext('2d');
+        const days = Array.from({length:30},(_,i)=>`Day ${i+1}`);
+        const portfolioData = [42557,42800,43100,42900,43200,43500,43100,42800,43400,43700,
+            44000,44300,44100,44500,44800,45100,44900,45200,45600,45400,
+            45800,46100,46400,46200,46500,46800,47100,47400,47600,47832];
+        
+        // Gradient
+        const gradient = pCtx.createLinearGradient(0,0,0,280);
+        gradient.addColorStop(0,'rgba(88,166,255,0.3)');
+        gradient.addColorStop(1,'rgba(88,166,255,0)');
+        
+        // Draw chart manually
+        function drawChart(ctx,data,w,h,color,fillColor){
+            ctx.clearRect(0,0,w,h);
+            const min=Math.min(...data)*0.98;
+            const max=Math.max(...data)*1.02;
+            const range=max-min;
+            const stepX=w/(data.length-1);
+            const pad=30;
+            const chartH=h-pad*2;
+            
+            // Grid lines
+            ctx.strokeStyle='rgba(48,54,61,0.5)';
+            ctx.lineWidth=1;
+            for(let i=0;i<5;i++){
+                const y=pad+(chartH/4)*i;
+                ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();
+                // Labels
+                const val=max-(range/4)*i;
+                ctx.fillStyle='#8b949e';ctx.font='10px sans-serif';
+                ctx.fillText('$'+Math.round(val).toLocaleString(),4,y-4);
+            }
+            
+            // Line
+            ctx.strokeStyle=color;ctx.lineWidth=2.5;ctx.lineJoin='round';ctx.lineCap='round';
+            ctx.beginPath();
+            data.forEach((v,i)=>{
+                const x=i*stepX;
+                const y=pad+chartH-((v-min)/range)*chartH;
+                i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+            });
+            ctx.stroke();
+            
+            // Fill
+            ctx.lineTo((data.length-1)*stepX,h);
+            ctx.lineTo(0,h);ctx.closePath();
+            ctx.fillStyle=fillColor;ctx.fill();
+            
+            // Dots on key points
+            [0,9,19,29].forEach(i=>{
+                if(i<data.length){
+                    const x=i*stepX;
+                    const y=pad+chartH-((data[i]-min)/range)*chartH;
+                    ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);
+                    ctx.fillStyle=color;ctx.fill();
+                    ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);
+                    ctx.fillStyle='#0d1117';ctx.fill();
+                }
+            });
+        }
+        
+        const pCanvas = document.getElementById('portfolioChart');
+        pCanvas.width = pCanvas.parentElement.offsetWidth;
+        pCanvas.height = 280;
+        drawChart(pCtx,portfolioData,pCanvas.width,280,'#58a6ff',gradient);
+        
+        // ============ ALLOCATION PIE CHART ============
+        const aCtx = document.getElementById('allocationChart').getContext('2d');
+        const allocations = [
+            {label:'BTC',value:32,color:'#f7931a'},
+            {label:'ETH',value:28,color:'#627eea'},
+            {label:'SOL',value:18,color:'#9945ff'},
+            {label:'MATIC',value:8,color:'#8247e5'},
+            {label:'BASE',value:6,color:'#0052ff'},
+            {label:'ARB',value:4,color:'#39d2c0'},
+            {label:'Others',value:4,color:'#8b949e'}
+        ];
+        
+        const aCanvas = document.getElementById('allocationChart');
+        const size = Math.min(aCanvas.parentElement.offsetWidth, 220);
+        aCanvas.width = size; aCanvas.height = size;
+        const cx=size/2,cy=size/2,r=size/2-15;
+        let startAngle=-Math.PI/2;
+        
+        allocations.forEach(a=>{
+            const sliceAngle=(a.value/100)*Math.PI*2;
+            aCtx.beginPath();aCtx.moveTo(cx,cy);
+            aCtx.arc(cx,cy,r,startAngle,startAngle+sliceAngle);
+            aCtx.closePath();aCtx.fillStyle=a.color;aCtx.fill();
+            // Gap
+            aCtx.beginPath();aCtx.moveTo(cx,cy);
+            aCtx.arc(cx,cy,r,startAngle+sliceAngle-0.02,startAngle+sliceAngle+0.02);
+            aCtx.closePath();aCtx.fillStyle='#161b22';aCtx.fill();
+            startAngle+=sliceAngle;
+        });
+        
+        // Inner circle (donut)
+        aCtx.beginPath();aCtx.arc(cx,cy,r*0.55,0,Math.PI*2);
+        aCtx.fillStyle='#161b22';aCtx.fill();
+        
+        // Center text
+        aCtx.fillStyle='#e6edf3';aCtx.font='bold 18px sans-serif';aCtx.textAlign='center';
+        aCtx.fillText('$47.8K',cx,cy-2);
+        aCtx.fillStyle='#8b949e';aCtx.font='11px sans-serif';
+        aCtx.fillText('Total Value',cx,cy+14);
+        
+        // ============ SPARKLINES ============
+        function drawSparkline(canvasId,data,color){
+            const c=document.getElementById(canvasId);
+            if(!c)return;
+            const ctx=c.getContext('2d');
+            c.width=80;c.height=30;
+            const min=Math.min(...data),max=Math.max(...data),range=max-min||1;
+            ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.lineJoin='round';
+            ctx.beginPath();
+            data.forEach((v,i)=>{
+                const x=(i/(data.length-1))*80;
+                const y=28-((v-min)/range)*24;
+                i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+            });
+            ctx.stroke();
+            // Fill
+            ctx.lineTo(80,30);ctx.lineTo(0,30);ctx.closePath();
+            ctx.fillStyle=color.replace(')',',0.1)').replace('rgb','rgba');ctx.fill();
+        }
+        
+        drawSparkline('spark1',[35,36,34,37,36,38,37,38.4],'#3fb950');
+        drawSparkline('spark2',[13,13.5,14,13.8,14.2,14.5,14.7,14.87],'#3fb950');
+        drawSparkline('spark3',[7.5,7.4,7.3,7.4,7.2,7.3,7.1,7.23],'#f85149');
+        drawSparkline('spark4',[10,10.5,11,10.8,11.5,12,12.2,12.4],'#3fb950');
+        drawSparkline('spark5',[0.35,0.37,0.38,0.36,0.39,0.40,0.41,0.42],'#3fb950');
+        drawSparkline('spark6',[0.82,0.84,0.83,0.85,0.86,0.88,0.87,0.89],'#3fb950');
+        
+        // ============ GAS CHART ============
+        const gCtx = document.getElementById('gasChart').getContext('2d');
+        const gasData = [18,22,15,12,14,10,8,11,13,12,15,14,12,10,11,12];
+        const gCanvas = document.getElementById('gasChart');
+        gCanvas.width = gCanvas.parentElement.offsetWidth;
+        gCanvas.height = 160;
+        
+        const gGradient = gCtx.createLinearGradient(0,0,0,160);
+        gGradient.addColorStop(0,'rgba(63,185,80,0.2)');
+        gGradient.addColorStop(1,'rgba(63,185,80,0)');
+        
+        drawChart(gCtx,gasData,gCanvas.width,160,'#3fb950',gGradient);
+        
+        // ============ CHAIN SELECTOR INTERACTION ============
+        document.querySelectorAll('.chain-btn').forEach(btn=>{
+            btn.addEventListener('click',function(){
+                this.parentElement.querySelectorAll('.chain-btn').forEach(b=>b.classList.remove('active'));
+                this.classList.add('active');
+            });
+        });
+        
+        // ============ RESIZE HANDLER ============
+        window.addEventListener('resize',()=>{
+            pCanvas.width=pCanvas.parentElement.offsetWidth;
+            drawChart(pCtx,portfolioData,pCanvas.width,280,'#58a6ff',gradient);
+            gCanvas.width=gCanvas.parentElement.offsetWidth;
+            drawChart(gCtx,gasData,gCanvas.width,160,'#3fb950',gGradient);
+        });
+    </script>
+</body>
+</html>
